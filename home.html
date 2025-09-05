@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>运动会数据大屏</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Microsoft YaHei', sans-serif;
+        }
+        
+        body {
+            background-color: #0a192f;
+            color: #fff;
+            padding: 20px;
+            overflow: hidden;
+            height: 100vh;
+        }
+        
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            gap: 20px;
+            height: 100%;
+        }
+        
+        .panel {
+            background: rgba(13, 29, 53, 0.8);
+            border-radius: 10px;
+            padding: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+            border: 1px solid #1e3a5f;
+            overflow: hidden;
+        }
+        
+        .panel-title {
+            font-size: 1.5rem;
+            margin-bottom: 15px;
+            color: #4fc3f7;
+            text-align: center;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #1e3a5f;
+        }
+        
+        /* 左上角 - 赛道选手 */
+        .lane-container {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            height: calc(100% - 40px);
+            overflow-y: auto;
+        }
+        
+        .lane-item {
+            background: linear-gradient(145deg, #132546, #0d1d35);
+            border-radius: 8px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            border-left: 4px solid #4fc3f7;
+        }
+        
+        .lane-number {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #4fc3f7;
+            margin-bottom: 5px;
+        }
+        
+        .athlete-name {
+            font-size: 1.2rem;
+            margin: 5px 0;
+        }
+        
+        .athlete-id {
+            color: #90a4ae;
+            font-size: 0.9rem;
+        }
+        
+        /* 右上角 - 检录信息 */
+        .check-in-container {
+            height: calc(100% - 40px);
+            overflow-y: auto;
+        }
+        
+        .check-in-item {
+            background: rgba(25, 118, 210, 0.2);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 10px;
+            border-left: 4px solid #ff9800;
+        }
+        
+        .event-name {
+            font-size: 1.2rem;
+            color: #ff9800;
+            margin-bottom: 5px;
+        }
+        
+        .event-time {
+            color: #90a4ae;
+            font-size: 0.9rem;
+        }
+        
+        /* 右下角 - 成绩滚动 */
+        .results-container {
+            height: calc(100% - 40px);
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .results-scroll {
+            position: absolute;
+            width: 100%;
+            animation: scroll 30s linear infinite;
+        }
+        
+        .result-item {
+            padding: 10px;
+            border-bottom: 1px dashed #1e3a5f;
+            display: grid;
+            grid-template-columns: 1fr 2fr 1fr 1fr;
+        }
+        
+        .result-event {
+            color: #4fc3f7;
+        }
+        
+        .result-athlete {
+            text-align: center;
+        }
+        
+        .result-time {
+            text-align: right;
+            color: #4caf50;
+            font-weight: bold;
+        }
+        
+        .result-lane {
+            text-align: center;
+            color: #ff9800;
+        }
+        
+        @keyframes scroll {
+            0% { top: 100%; }
+            100% { top: -300%; }
+        }
+        
+        /* 响应式调整 */
+        @media (max-width: 1200px) {
+            .container {
+                grid-template-columns: 1fr;
+                grid-template-rows: repeat(4, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 左上角：赛道选手信息 -->
+        <div class="panel">
+            <div class="panel-title">当前比赛选手</div>
+            <div class="lane-container" id="lane-container">
+                <!-- 动态生成赛道选手信息 -->
+            </div>
+        </div>
+        
+        <!-- 右上角：检录信息 -->
+        <div class="panel">
+            <div class="panel-title">检录信息</div>
+            <div class="check-in-container" id="check-in-container">
+                <!-- 动态生成检录信息 -->
+            </div>
+        </div>
+        
+        <!-- 左下角：预留扩展区域 -->
+        <div class="panel">
+            <div class="panel-title">比赛实况</div>
+            <div style="display: flex; justify-content: center; align-items: center; height: calc(100% - 40px);">
+                <div style="text-align: center;">
+                    <div style="font-size: 3rem; color: #4fc3f7;" id="current-time">00:00:00</div>
+                    <div style="margin-top: 15px; color: #90a4ae;">男子100米决赛</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 右下角：成绩滚动 -->
+        <div class="panel">
+            <div class="panel-title">历史成绩</div>
+            <div class="results-container">
+                <div class="results-scroll" id="results-scroll">
+                    <!-- 动态生成成绩信息 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 生成赛道选手数据
+        const lanesData = [
+            { lane: 1, name: "张晓晨", id: "A1001" },
+            { lane: 2, name: "李四", id: "A1002" },
+            { lane: 3, name: "王五", id: "A1003" },
+            { lane: 4, name: "赵六", id: "A1004" },
+            { lane: 5, name: "钱七", id: "A1005" },
+            { lane: 6, name: "孙八", id: "A1006" },
+            { lane: 7, name: "周九", id: "A1007" },
+            { lane: 8, name: "吴十", id: "A1008" },
+            { lane: 9, name: "郑十一", id: "A1009" }
+        ];
+        
+        // 生成检录信息数据
+        const checkInData = [
+            { event: "女子200米预赛", time: "10:30", location: "第一检录处" },
+            { event: "男子跳高决赛", time: "10:45", location: "第二检录处" },
+            { event: "女子4×100米接力", time: "11:00", location: "主检录处" },
+            { event: "男子铅球决赛", time: "11:15", location: "田赛检录处" }
+        ];
+        
+        // 生成历史成绩数据
+        const resultsData = [
+            { event: "男子100米预赛", athlete: "刘翔", time: "10.28", lane: 4 },
+            { event: "女子跳远决赛", athlete: "李娜", result: "6.52m", rank: 1 },
+            { event: "男子400米预赛", athlete: "孙杨", time: "47.63", lane: 3 },
+            { event: "女子铅球决赛", athlete: "张萍", result: "18.24m", rank: 2 },
+            { event: "男子跳高预赛", athlete: "朱建华", result: "2.20m", rank: 5 },
+            { event: "女子100米决赛", athlete: "王盛哲", time: "11.42", lane: 6 },
+            { event: "男子5000米决赛", athlete: "张国伟", time: "14:28.36", rank: 3 },
+            { event: "女子标枪决赛", athlete: "李玲", result: "63.12m", rank: 1 },
+            { event: "男子4×100米接力", team: "物理系", time: "41.78", rank: 1 },
+            { event: "女子3000米障碍", athlete: "赵晶", time: "10:25.47", rank: 4 }
+        ];
+        
+        // 渲染赛道选手信息
+        const laneContainer = document.getElementById('lane-container');
+        lanesData.forEach(athlete => {
+            const laneItem = document.createElement('div');
+            laneItem.className = 'lane-item';
+            laneItem.innerHTML = `
+                <div class="lane-number">${athlete.lane}道</div>
+                <div class="athlete-name">${athlete.name}</div>
+                <div class="athlete-id">${athlete.id}</div>
+            `;
+            laneContainer.appendChild(laneItem);
+        });
+        
+        // 渲染检录信息
+        const checkInContainer = document.getElementById('check-in-container');
+        checkInData.forEach(event => {
+            const checkInItem = document.createElement('div');
+            checkInItem.className = 'check-in-item';
+            checkInItem.innerHTML = `
+                <div class="event-name">${event.event}</div>
+                <div class="event-time">时间: ${event.time} | 地点: ${event.location}</div>
+            `;
+            checkInContainer.appendChild(checkInItem);
+        });
+        
+        // 渲染历史成绩
+        const resultsScroll = document.getElementById('results-scroll');
+        // 复制数据以创建连续滚动效果
+        const extendedResults = [...resultsData, ...resultsData, ...resultsData];
+        
+        extendedResults.forEach(result => {
+            const resultItem = document.createElement('div');
+            resultItem.className = 'result-item';
+            
+            if (result.time) {
+                resultItem.innerHTML = `
+                    <div class="result-event">${result.event}</div>
+                    <div class="result-athlete">${result.athlete || result.team}</div>
+                    <div class="result-time">${result.time}</div>
+                    <div class="result-lane">${result.lane ? result.lane + '道' : '第' + result.rank + '名'}</div>
+                `;
+            } else {
+                resultItem.innerHTML = `
+                    <div class="result-event">${result.event}</div>
+                    <div class="result-athlete">${result.athlete}</div>
+                    <div class="result-time">${result.result}</div>
+                    <div class="result-lane">第${result.rank}名</div>
+                `;
+            }
+            
+            resultsScroll.appendChild(resultItem);
+        });
+        
+        // 更新当前时间
+        function updateCurrentTime() {
+            const now = new Date();
+            const timeStr = now.toTimeString().split(' ')[0];
+            document.getElementById('current-time').textContent = timeStr;
+        }
+        
+        setInterval(updateCurrentTime, 1000);
+        updateCurrentTime();
+    </script>
+</body>
+</html>
